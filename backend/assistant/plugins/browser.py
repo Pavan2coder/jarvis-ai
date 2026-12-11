@@ -10,6 +10,7 @@ import os
 import re
 import difflib
 import webbrowser
+from urllib.parse import quote, quote_plus
 
 from backend.core import config
 from backend.assistant.session_memory import session_memory
@@ -47,13 +48,13 @@ def _search(command, entities):
 
         if last_app == "youtube" or "youtube" in command:
             speak(f"Searching YouTube for {query}.")
-            webbrowser.open(f"https://www.youtube.com/results?search_query={query.replace(' ','+')}")
+            webbrowser.open(f"https://www.youtube.com/results?search_query={quote_plus(query)}")
         elif last_app == "spotify" or "spotify" in command:
             speak(f"Searching Spotify for {query}.")
-            webbrowser.open(f"https://open.spotify.com/search/{query.replace(' ', '%20')}")
+            webbrowser.open(f"https://open.spotify.com/search/{quote(query)}")
         else:
             speak(f"Searching Google for {query}.")
-            webbrowser.open(f"https://www.google.com/search?q={query.replace(' ','+')}")
+            webbrowser.open(f"https://www.google.com/search?q={quote_plus(query)}")
     else:
         speak("What should I search for?")
 

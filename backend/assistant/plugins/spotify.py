@@ -14,6 +14,7 @@ import threading
 import ctypes
 import ctypes.wintypes as wt
 import webbrowser
+from urllib.parse import quote
 
 from backend.core import config
 from backend.voice.audio_engine import speak
@@ -145,7 +146,7 @@ def play_spotify(command) -> bool:
     if played:
         return True
     # No desktop app / UI changed: fall back to showing results in the browser.
-    webbrowser.open(f"https://open.spotify.com/search/{query.replace(' ', '%20')}")
+    webbrowser.open(f"https://open.spotify.com/search/{quote(query)}")
     return True
 
 

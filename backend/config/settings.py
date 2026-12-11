@@ -65,6 +65,8 @@ class Settings:
         
         self.SAMPLE_RATE = int(os.environ.get("JARVIS_SAMPLE_RATE", "16000"))
         self.CHUNK = int(os.environ.get("JARVIS_CHUNK", "1024"))
+        # Seconds of silence that end a spoken command. Lower = snappier, too low cuts you off mid-sentence.
+        self.SILENCE_SEC = float(os.environ.get("JARVIS_SILENCE_SEC", "0.8"))
         self.SPEECH_THRESHOLD = float(os.environ.get("JARVIS_SPEECH_THRESHOLD", "350"))
         self.CLAP_THRESHOLD = float(os.environ.get("JARVIS_CLAP_THRESHOLD", "3000"))
         

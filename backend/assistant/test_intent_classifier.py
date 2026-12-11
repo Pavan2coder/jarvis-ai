@@ -83,5 +83,24 @@ class TestIntentClassifierGestures(unittest.TestCase):
         self.assertEqual(classify_intent("open word")["intent"], "open_app")
         self.assertNotEqual(classify_intent("open documents")["intent"], "google_open")
 
+    def test_substring_false_positives(self):
+        # these used to lock / suspend the PC or run a RAM check
+        self.assertEqual(classify_intent("open telegram")["intent"], "open_app")
+        self.assertNotEqual(classify_intent("what time is it on the clock")["intent"], "system_control")
+        self.assertNotEqual(classify_intent("tell me a sleep story")["intent"], "system_control")
+        self.assertNotEqual(classify_intent("what is a dimension")["intent"], "system_control")
+        self.assertEqual(classify_intent("lock the pc")["entities"]["action"], "lock")
+        self.assertEqual(classify_intent("put the computer to sleep")["entities"]["action"], "sleep")
+        self.assertEqual(classify_intent("check ram usage")["entities"]["target"], "ram")
+        self.assertNotEqual(classify_intent("open wordpad")["entities"].get("app_name"), "word")
+
+    def test_youtube_play(self):
+        r = classify_intent("open youtube and play spider-man beyond the spider verse trailer")
+        self.assertEqual((r["intent"], r["entities"]["query"]),
+                         ("browser_automation", "spider-man beyond the spider verse trailer"))
+        r = classify_intent("play lofi beats on youtube")
+        self.assertEqual(r["entities"]["query"], "lofi beats")
+        self.assertEqual(classify_intent("open youtube and search for cats")["entities"]["query"], "cats")
+
 if __name__ == "__main__":
     unittest.main()

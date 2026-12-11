@@ -14,7 +14,9 @@ app = FastAPI(title="J.A.R.V.I.S API Server", version="3.5.0")
 # Enable CORS for frontend integrations
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    # Only our own HUD (served here) and the Vite dev server: "*" let any website
+    # you visit POST commands to localhost:5050.
+    allow_origins=["http://localhost:5050", "http://localhost:5173", "http://127.0.0.1:5173"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

@@ -40,9 +40,6 @@ class GestureDebouncer:
         # Track last successfully triggered gesture to prevent duplicates during holds
         self.last_triggered_gesture = "None"
         
-        # Set of continuous/hold-based gestures that bypass strict edge-triggering/cooldown checks
-        self.continuous_gestures = {"Index Point", "Fist", "Peace Sign"}
-        
         logger.info(
             f"GestureDebouncer initialized (buffer_size={self.buffer_size}, "
             f"stability_threshold={self.stability_threshold}, "
@@ -108,8 +105,10 @@ class GestureDebouncer:
             now = time.time()
             
             # Determine gesture behavioral characteristics
-            is_continuous = (gesture in self.continuous_gestures or 
-                             action_target in ("move_cursor", "laser_pointer", "click_and_drag", "scroll"))
+            # Decided by the mapped action, not the gesture name: in Gaming /
+            # Presentation profiles Fist and Peace Sign are KEY presses and
+            # must not fire on every frame.
+            is_continuous = action_target in ("move_cursor", "laser_pointer", "click_and_drag", "scroll")
             is_hold = (action_target == "activate_jarvis")
             
             # 1. Continuous and hold actions bypass standard edge-triggering/cooldown checks

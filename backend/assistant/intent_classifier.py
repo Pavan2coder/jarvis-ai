@@ -64,7 +64,7 @@ def extract_number(text: str) -> int:
         return min(max(val, 0), 100)  # Bound values to 0-100%
     return None
 
-def match_app(candidate: str, threshold: float = 0.5) -> str:
+def match_app(candidate: str, threshold: float = 0.8) -> str:
     """Matches candidate against registered apps in configurations using difflib."""
     if not candidate:
         return ""
@@ -75,9 +75,9 @@ def match_app(candidate: str, threshold: float = 0.5) -> str:
     
     candidate = candidate.strip()
     
-    # 1. Direct exact or substring match
+    # 1. Exact or whole-word match (bare substrings made "wordpad" -> "word")
     for app in apps:
-        if app == candidate or app in candidate or candidate in app:
+        if app == candidate or re.search(r'\b' + re.escape(app) + r'\b', candidate):
             return app
             
     # 2. Fuzzy match
@@ -134,6 +134,10 @@ GOOGLE_SERVICES = {
 GOOGLE_NEEDS_PREFIX = {"sheet", "spreadsheet", "excel", "doc", "document", "word", "presentation",
                        "powerpoint", "drive", "meet", "maps", "photos", "keep", "forms", "contacts"}
 _EMAIL_WORD = re.compile(r"\b(e-?mails?|mails?|inbox|gmail)\b")
+_DEVICE = re.compile(r"\b(pc|computer|laptop|screen|system|device|machine)\b")
+# "open youtube and play X", "open youtube and search for X", "play X on youtube"
+_YT_OPEN = re.compile(r"\bopen youtube and (?:search|play|watch|find)\b(?P<q>.*)")
+_YT_ON = re.compile(r"^(?:play|watch|search|find)\b(?P<q>.+?)\bon youtube\b")
 _EMAIL_ASK = re.compile(r"\b(check|read|any|what|which|new|unread|latest|recent|got|get|updates?)\b")
 
 
@@ -190,9 +194,14 @@ def classify_intent(raw_text: str) -> Dict[str, Any]:
     #     off/deactivate" DISABLE. (Replaces fuzzy matching that mislabeled
     #     "open hand gesture control" as disable.)
     gesture_ctx = bool(re.search(r"\b(gesture|gestures)\b", normalized)) or \
+                  bool(re.search(r"\bturn (on|off) (the )?camera\b", normalized)) or \
                   any(p in normalized for p in ["virtual mouse", "mouse control", "hand mouse", "hand control"])
     if gesture_ctx:
-        is_disable = bool(re.search(r"\b(stop|disable|deactivate|quit|end|close|kill|off)\b", normalized))
+        # "top ..." = speech-recognition mishearing of "stop ..."
+        is_disable = bool(re.search(r"^top\b|\b(stop|disable|deactivate|quit|end|close|kill|off)\b", normalized))
+        is_enable = bool(re.search(r"\b(start|enable|activate|turn on)\b", normalized))
+        if is_disable and is_enable:   # "start and stop gestures" — ambiguous, let the LLM ask
+            return {"intent": "query_llm", "confidence": 0.5, "entities": {}, "raw_text": raw_text}
         return {
             "intent": "disable_gestures" if is_disable else "enable_gestures",
             "confidence": 0.95,
@@ -222,12 +231,14 @@ def classify_intent(raw_text: str) -> Dict[str, Any]:
             entities["workflow_id"] = "meeting_mode"
             
     # 4. BROWSER_AUTOMATION INTENT
-    elif any(x in normalized for x in ["open youtube and search", "search google for", "open github and search"]):
+    elif (_YT_OPEN.search(normalized) or _YT_ON.search(normalized)
+          or any(x in normalized for x in ["search google for", "open github and search"])):
         intent = "browser_automation"
         confidence = 0.98
-        if "open youtube and search" in normalized:
+        yt = _YT_OPEN.search(normalized) or _YT_ON.search(normalized)
+        if yt:
             entities["action"] = "search_youtube"
-            entities["query"] = clean_query(normalized.split("open youtube and search")[-1])
+            entities["query"] = clean_query(yt.group("q"))
         elif "open github and search" in normalized:
             entities["action"] = "search_github"
             entities["query"] = clean_query(normalized.split("open github and search")[-1])
@@ -244,14 +255,14 @@ def classify_intent(raw_text: str) -> Dict[str, Any]:
         confidence = 0.95
         entities["service"], entities["name"] = google_target(normalized)
 
-    # 2. DIAGNOSTICS INTENT
-    elif any(phrase in normalized for phrase in ["cpu", "ram", "gpu", "processor", "memory", "graphics", "system info", "diagnostics"]):
+    # 2. DIAGNOSTICS INTENT  (whole words: "telegram"/"program" contain "ram")
+    elif re.search(r"\b(cpu|ram|gpu|processor|memory|graphics|system info|diagnostics)\b", normalized):
         intent = "diagnostics"
         confidence = 0.90
         # Determine specific target entity
         target = "all"
         for t in ["cpu", "ram", "gpu"]:
-            if t in normalized:
+            if re.search(r"\b" + t + r"\b", normalized):
                 target = t
                 break
         entities["target"] = target
@@ -303,7 +314,10 @@ def classify_intent(raw_text: str) -> Dict[str, Any]:
         entities["query"] = clean_query(query)
         
     # 6. SYSTEM_CONTROL INTENT
-    elif any(x in normalized for x in ["volume", "brightness", "dim", "mute", "silence", "shutdown", "shut down", "restart", "reboot", "lock", "sleep"]):
+    # Whole words only ("clock" must not lock the PC, "dimension" must not dim),
+    # and lock/sleep need a device word ("tell me a sleep story" must not suspend).
+    elif (re.search(r"\b(volume|brightness|dim|mute|silence|shutdown|shut down|restart|reboot)\b", normalized)
+          or (re.search(r"\b(lock|sleep)\b", normalized) and _DEVICE.search(normalized))):
         intent = "system_control"
         confidence = 0.90
         

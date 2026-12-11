@@ -187,7 +187,7 @@ class AudioEngine:
         self.prev_loud = False
         
         # chunks of silence that mark the end of a phrase (~1.1s — 0.7 cut people off mid-sentence)
-        self.silence_chunks = max(6, int(1.1 * config.SAMPLE_RATE / config.CHUNK))
+        self.silence_chunks = max(6, int(config.SILENCE_SEC * config.SAMPLE_RATE / config.CHUNK))
         self.start_chunks = max(1, int(config.SAMPLE_RATE / config.CHUNK))   # ~1s to start
         self.preroll_chunks = max(2, int(0.3 * config.SAMPLE_RATE / config.CHUNK))  # ~0.3s
 
