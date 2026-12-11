@@ -132,9 +132,10 @@ def main():
         except Exception as e:
             print(f"  ⚠️  Could not launch Dynamic Island: {e}")
 
-    # Check the Gemini AI brain
-    ok, msg = brain.verify_gemini()
-    print(f"  🧠  {msg}")
+    # Check the Gemini AI brain in the background: probing models can take
+    # 5-30s on a slow network and used to block mic startup. Until it finishes,
+    # the configured default model is used.
+    threading.Thread(target=lambda: print(f"  🧠  {brain.verify_gemini()[1]}"), daemon=True).start()
 
     # Build the single shared mic engine + calibrate to the room
     try:

@@ -129,7 +129,8 @@ async def websocket_endpoint(websocket: WebSocket):
         while True:
             data = await websocket.receive_json()
             manager.record_activity(websocket)
-            logger.info(f"Received WebSocket data: {data}")
+            if not (isinstance(data, dict) and data.get("event") == "ping"):
+                logger.info(f"Received WebSocket data: {data}")
             
             # Fast-path heartbeat ping/pong
             if isinstance(data, dict) and data.get("event") == "ping":
