@@ -86,6 +86,11 @@ def execute_task(step: dict) -> bool:
                 logger.warning(f"Unrecognized system control type: '{target_type}'")
                 return False
                 
+        elif action == "command":  # any spoken command, as used by custom routines
+            from backend.assistant.commands import handle_command
+            handle_command(str(target))
+            return True
+
         elif action == "sleep":
             duration = float(target)
             time.sleep(duration)
