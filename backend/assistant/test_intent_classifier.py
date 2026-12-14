@@ -102,5 +102,47 @@ class TestIntentClassifierGestures(unittest.TestCase):
         self.assertEqual(r["entities"]["query"], "lofi beats")
         self.assertEqual(classify_intent("open youtube and search for cats")["entities"]["query"], "cats")
 
+    def test_routines_and_screen(self):
+        r = classify_intent("create routine morning: open chrome, play lofi on youtube then set volume to 30")
+        self.assertEqual((r["intent"], r["entities"]["name"]), ("create_routine", "morning"))
+        from backend.assistant.plugins.system import split_routine_steps
+        self.assertEqual([s["target"] for s in split_routine_steps(r["entities"]["body"])],
+                         ["open chrome", "play lofi on youtube", "set volume to 30"])
+        self.assertEqual(classify_intent("make a routine called gaming that opens steam")["entities"]["name"], "gaming")
+        self.assertEqual(classify_intent("run routine morning")["entities"]["name"], "morning")
+        self.assertEqual(classify_intent("run my morning routine")["entities"]["name"], "morning")
+        self.assertEqual(classify_intent("start chrome")["intent"], "open_app")  # no false positive
+        r = classify_intent("summarize what's on my screen")
+        self.assertEqual((r["intent"], r["entities"]["target"]), ("screen_summary", "screen"))
+        self.assertEqual(classify_intent("summarize my clipboard")["entities"]["target"], "clipboard")
+        self.assertEqual(classify_intent("take a screenshot")["intent"], "screenshot")
+
+    def test_timers_and_media(self):
+        from backend.assistant.plugins.timers import parse_when
+        import datetime
+        c = lambda t: classify_intent(t)
+        self.assertEqual(c("set a timer for 5 minutes")["intent"], "set_timer")
+        self.assertEqual(c("remind me to call mom in 10 minutes")["intent"], "set_timer")
+        self.assertEqual(c("cancel the timer")["intent"], "cancel_timers")
+        self.assertEqual(parse_when("set a timer for 1 hour 30 minutes")[0], 5400)
+        self.assertEqual(parse_when("set a 10 second timer")[0], 10)
+        self.assertEqual(parse_when("timer for an hour")[0], 3600)
+        now = datetime.datetime(2026, 1, 1, 20, 0)
+        self.assertEqual(parse_when("alarm at 7:30 am", now)[0], 11.5 * 3600)  # rolls to tomorrow
+        self.assertEqual(parse_when("alarm at 9 pm", now)[0], 3600)
+        self.assertIsNone(parse_when("alarm at 5", now))
+        for phrase, key in [("next", "next"), ("pause the music", "pause"), ("skip this song", "skip"),
+                            ("previous track", "previous"), ("resume", "resume")]:
+            r = c(phrase)
+            self.assertEqual((r["intent"], r["entities"]["key"]), ("media_control", key), phrase)
+        self.assertNotEqual(c("play lofi beats")["intent"], "media_control")
+        r = c("set spotify volume to 30")
+        self.assertEqual((r["intent"], r["entities"]["app"], r["entities"]["action"], r["entities"]["value"]),
+                         ("app_volume", "spotify", "set", 30))
+        self.assertEqual(c("turn the youtube volume down")["entities"]["action"], "down")
+        self.assertEqual(c("mute spotify")["entities"]["action"], "mute")
+        self.assertEqual(c("set volume to 40")["intent"], "system_control")  # master volume untouched
+        self.assertNotEqual(c("play lofi on youtube")["intent"], "app_volume")
+
 if __name__ == "__main__":
     unittest.main()
