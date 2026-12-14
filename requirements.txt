@@ -21,3 +21,5 @@ mediapipe==0.10.21
 playwright>=1.60.0
 # setuptools provides the distutils shim GPUtil needs on Python 3.12+.
 setuptools
+mss
+pytesseract

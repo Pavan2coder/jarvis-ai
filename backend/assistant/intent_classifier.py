@@ -139,6 +139,7 @@ _DEVICE = re.compile(r"\b(pc|computer|laptop|screen|system|device|machine)\b")
 _ROUTINE_CREATE = re.compile(r"\b(?:create|make|add|save|new) (?:a |new )*routine (?:called |named )?"
                              r"(?P<name>[\w ]+?)\s*(?::|\b(?:that|which|to|with)\b)\s*(?P<body>.+)")
 _ROUTINE_RUN = re.compile(r"\b(?:run|start|activate|do) (?:my |the )?(?:routine (?P<a>[\w ]+)|(?P<b>[\w ]+?) routine)$")
+_SCREEN_ASK = re.compile(r"\b(?:summari[sz]e|read|describe|what'?s on|what is on)\b.*\b(?P<t>screen|clipboard)\b")
 _YT_OPEN = re.compile(r"\bopen youtube and (?:search|play|watch|find)\b(?P<q>.*)")
 _YT_ON = re.compile(r"^(?:play|watch|search|find)\b(?P<q>.+?)\bon youtube\b")
 _EMAIL_ASK = re.compile(r"\b(check|read|any|what|which|new|unread|latest|recent|got|get|updates?)\b")
@@ -189,6 +190,10 @@ def classify_intent(raw_text: str) -> Dict[str, Any]:
     if m := _ROUTINE_RUN.search(normalized):
         return {"intent": "run_routine", "confidence": 0.95, "raw_text": raw_text,
                 "entities": {"name": (m["a"] or m["b"]).strip()}}
+    if m := _SCREEN_ASK.search(normalized):
+        return {"intent": "screen_summary", "confidence": 0.95, "raw_text": raw_text,
+                "entities": {"target": m["t"]}}
+
     # 0. VIRTUAL KEYBOARD INTENTS — checked BEFORE gesture (since "gesture keyboard"
     #    also contains "gesture") and before open/close app (so "open/close keyboard"
     #    don't route to app launch/kill).

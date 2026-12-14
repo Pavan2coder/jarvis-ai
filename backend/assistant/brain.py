@@ -51,7 +51,7 @@ def verify_gemini():
     return False, (f"Key is valid but every model was blocked (last: {last}). "
                    "Your free-tier quota may be exhausted — try again later or check billing.")
 
-def ask_gemini(prompt):
+def ask_gemini(prompt, remember=True):
     """Send prompt (+ short history) to Gemini and return the spoken answer."""
     if not gemini_ready():
         return ("My AI brain is offline — I need a Gemini API key. "
@@ -65,7 +65,7 @@ def ask_gemini(prompt):
             provider.model_name = GEMINI_MODEL
 
         # Convert history format
-        history_list = list(chat_history[-MAX_HISTORY:])
+        history_list = list(chat_history[-MAX_HISTORY:]) if remember else []
         answer = provider.generate(
             prompt=prompt,
             history=history_list,
@@ -73,8 +73,9 @@ def ask_gemini(prompt):
         )
         
         # Remember the exchange
-        chat_history.append({"role": "user",  "text": prompt})
-        chat_history.append({"role": "model", "text": answer})
+        if remember:
+            chat_history.append({"role": "user",  "text": prompt})
+            chat_history.append({"role": "model", "text": answer})
         return answer
     except Exception as e:
         print(f"  ⚠️  Gemini error: {e}")
