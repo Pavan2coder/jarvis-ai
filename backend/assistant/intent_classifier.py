@@ -142,6 +142,11 @@ _ROUTINE_RUN = re.compile(r"\b(?:run|start|activate|do) (?:my |the )?(?:routine 
 _SCREEN_ASK = re.compile(r"\b(?:summari[sz]e|read|describe|what'?s on|what is on)\b.*\b(?P<t>screen|clipboard)\b")
 _TIMER_CANCEL = re.compile(r"\b(?:cancel|stop|clear|delete)\b.*\b(?:timers?|alarms?|reminders?)\b")
 _TIMER_SET = re.compile(r"\b(?:timer|alarm|remind me)\b")
+# Whole command only, so "play lofi" / "skip to the end of the chapter" still go elsewhere.
+_MEDIA = re.compile(r"^(?:please )?(?P<k>next|previous|skip|pause|resume|play|go back)"
+                    r"(?: (?:the |this |that )?(?:next |previous |last )?(?:song|track|video|music|media|one))?(?: please)?$")
+_APP_VOL = re.compile(r"\b(?P<app>spotify|youtube|chrome|browser)\b")
+_APP_VOL_WORDS = re.compile(r"\b(?:volume|mute|unmute|louder|quieter)\b")
 _YT_OPEN = re.compile(r"\bopen youtube and (?:search|play|watch|find)\b(?P<q>.*)")
 _YT_ON = re.compile(r"^(?:play|watch|search|find)\b(?P<q>.+?)\bon youtube\b")
 _EMAIL_ASK = re.compile(r"\b(check|read|any|what|which|new|unread|latest|recent|got|get|updates?)\b")
@@ -196,6 +201,19 @@ def classify_intent(raw_text: str) -> Dict[str, Any]:
         return {"intent": "cancel_timers", "confidence": 0.95, "entities": {}, "raw_text": raw_text}
     if _TIMER_SET.search(normalized):
         return {"intent": "set_timer", "confidence": 0.95, "entities": {}, "raw_text": raw_text}
+    if m := _MEDIA.match(normalized):
+        return {"intent": "media_control", "confidence": 0.95, "raw_text": raw_text,
+                "entities": {"key": m["k"]}}
+    if (m := _APP_VOL.search(normalized)) and (w := _APP_VOL_WORDS.search(normalized)):
+        up = re.search(r"\b(?:up|increase|raise|louder)\b", normalized)
+        down = re.search(r"\b(?:down|decrease|lower|reduce|quieter)\b", normalized)
+        action = ("unmute" if w[0] == "unmute" else "mute" if w[0] == "mute" else
+                  "set" if extract_number(normalized) is not None else
+                  "up" if up else "down" if down else None)
+        if action:
+            return {"intent": "app_volume", "confidence": 0.95, "raw_text": raw_text,
+                    "entities": {"app": m["app"], "action": action,
+                                 "value": extract_number(normalized)}}
     if m := _SCREEN_ASK.search(normalized):
         return {"intent": "screen_summary", "confidence": 0.95, "raw_text": raw_text,
                 "entities": {"target": m["t"]}}
