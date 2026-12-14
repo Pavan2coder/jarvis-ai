@@ -42,6 +42,40 @@ def _workflow_automation(command, entities):
         speak("I couldn't identify which workflow setup you requested.")
 
 
+_ROUTINE_SPLIT = re.compile(r"\s*(?:,|;|\band then\b|\bthen\b)\s*")
+
+
+def split_routine_steps(body):
+    # ponytail: splits on commas / "then" only; bare "and" is left alone so
+    # "search google for cats and dogs" stays one command.
+    return [{"action": "command", "target": c} for c in _ROUTINE_SPLIT.split(body) if c.strip()]
+
+
+def _create_routine(command, entities):
+    name, body = entities["name"], entities["body"]
+    if "routine" in body:  # a routine running itself would spawn threads forever
+        speak("A routine can't contain another routine.")
+        return
+    steps = split_routine_steps(body)
+    from backend.automation.workflow_engine import workflow_engine
+    workflow_engine.add_user_workflow(name.replace(" ", "_"),
+                                      {"name": name, "execution": "sequential", "steps": steps})
+    speak(f"Saved routine {name} with {len(steps)} steps. Say run routine {name} to use it.")
+
+
+def _run_routine(command, entities):
+    import difflib
+    from backend.automation.workflow_engine import workflow_engine
+    from backend.automation.workflow_templates import DEFAULT_TEMPLATES
+    name = entities["name"]
+    ids = list(workflow_engine.user_workflows) + list(DEFAULT_TEMPLATES)
+    match = difflib.get_close_matches(name.replace(" ", "_"), ids, 1, 0.7)
+    if match and workflow_engine.run_workflow_by_id(match[0]):
+        speak(f"Running {name}.")
+    else:
+        speak(f"I don't have a routine called {name}.")
+
+
 def _screenshot(command, entities):
     session_memory.set("current_task", "screenshot_capture")
     try:
@@ -330,6 +364,8 @@ def _handle_introduce(command) -> bool:
 
 
 INTENTS = {
+    "create_routine": _create_routine,
+    "run_routine": _run_routine,
     "workflow_automation": _workflow_automation,
     "screenshot": _screenshot,
     "diagnostics": _diagnostics,
